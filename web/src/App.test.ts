@@ -2294,17 +2294,17 @@ describe('App', () => {
     render(App)
     expect(await screen.findByRole('region', { name: 'Kata workspace' })).not.toBeNull()
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    await fireEvent.click(await screen.findByRole('tab', { name: 'Credentials' }))
+    await fireEvent.click(await screen.findByRole('tab', { name: 'Access' }))
 
     expect(await screen.findByText('Build worker')).not.toBeNull()
     expect(snapshotViews.length).toBeGreaterThan(0)
     expect(snapshotViews.every((view) => view === 'all-open')).toBe(true)
     expect(tokenReads).toBe(1)
-    expect(window.location.search).toBe('?view=credentials')
+    expect(window.location.search).toBe('?view=settings&section=access')
 
     cleanup()
     render(App)
-    expect(await screen.findByRole('heading', { name: 'Credentials' })).not.toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Tokens' })).not.toBeNull()
   })
 
   it.each(['false', 'absent'])(
@@ -2375,7 +2375,7 @@ describe('App', () => {
     )
 
     render(App)
-    expect(await screen.findByRole('heading', { name: 'Credentials' })).not.toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Tokens' })).not.toBeNull()
     await waitFor(() => expect(credentialRequest).toBeDefined())
     await fireEvent.click(screen.getByRole('button', { name: 'Today' }))
 
@@ -3895,8 +3895,8 @@ describe('App', () => {
       expect(screen.queryByRole('status', { name: 'Active connection' })).toBeNull(),
     )
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    expect(await screen.findByRole('tab', { name: 'Credentials' })).not.toBeNull()
-    await fireEvent.click(await screen.findByRole('tab', { name: 'Teams and visibility' }))
+    expect(await screen.findByRole('tab', { name: 'Access' })).not.toBeNull()
+    await fireEvent.click(await screen.findByRole('tab', { name: 'Access' }))
     expect(await screen.findByRole('heading', { name: 'Teams' })).not.toBeNull()
   }, 15_000)
 
@@ -3946,10 +3946,10 @@ describe('App', () => {
 
     render(App)
 
-    expect(await screen.findByRole('heading', { name: 'Credentials' })).not.toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Tokens' })).not.toBeNull()
     await waitFor(() => expect(snapshotRequests.length).toBeGreaterThanOrEqual(2))
     await waitFor(() => expect(streamRequests).toBeGreaterThanOrEqual(2))
-    expect(await screen.findByRole('tab', { name: 'Teams and visibility' })).not.toBeNull()
+    expect(await screen.findByRole('tab', { name: 'Access' })).not.toBeNull()
   })
 
   it('refreshes authority when the initial SSE connection opens', async () => {

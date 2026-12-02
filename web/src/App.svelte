@@ -372,9 +372,11 @@
   $effect(() => {
     if (
       route.kind === 'kata' &&
-      route.view === 'credentials' &&
+      route.view === 'settings' &&
+      route.section === 'access' &&
       authority?.snapshot &&
       authority.snapshot.capabilities.token_audit_read !== true &&
+      authority.snapshot.capabilities.access_admin !== true &&
       !authority.loading &&
       !authority.stale &&
       !authority.authenticationRequired &&
@@ -417,7 +419,8 @@
     }
     const popstate = () => {
       const next = parseRoute(new URL(window.location.href))
-      if (route.kind !== 'route-error' && route.view === 'credentials') fenceCredentialAudit()
+      if (route.kind !== 'route-error' && route.view === 'settings' && route.section === 'access')
+        fenceCredentialAudit()
       route = next
       if (next.kind === 'route-error') {
         mode = 'route-error'
@@ -522,8 +525,9 @@
     }
     if (
       route.kind !== 'route-error' &&
-      route.view === 'credentials' &&
-      next.view !== 'credentials'
+      route.view === 'settings' &&
+      route.section === 'access' &&
+      (next.view !== 'settings' || next.section !== 'access')
     ) {
       fenceCredentialAudit()
     }
@@ -1371,7 +1375,8 @@
       destroyed ||
       document.hidden ||
       route.kind === 'route-error' ||
-      route.view !== 'credentials' ||
+      route.view !== 'settings' ||
+      route.section !== 'access' ||
       authority?.snapshot?.capabilities.token_audit_read !== true
     ) {
       return
@@ -1430,7 +1435,7 @@
   }
 
   function isDaemonView(view: AppRoute['view']): boolean {
-    return view === 'credentials' || view === 'settings'
+    return view === 'settings'
   }
 </script>
 

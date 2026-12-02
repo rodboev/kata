@@ -1,10 +1,12 @@
 <script lang="ts">
   import CircleAlertIcon from '@lucide/svelte/icons/circle-alert'
+  import PlusIcon from '@lucide/svelte/icons/plus'
   import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw'
   import {
     Avatar,
     Button,
     Chip,
+    CopyButton,
     Notice,
     SearchInput,
     SelectDropdown,
@@ -13,7 +15,8 @@
   } from '@kenn-io/kit-ui'
   import { formatRelativeTime as ago } from '@kenn-io/kit-ui/utils/time'
 
-  import type { TokenOut } from '../lib/api/generated'
+  import { createToken, revokeToken, type TokenOut } from '../lib/api/generated'
+  import type { MutationContext, MutationResult } from '../lib/mutations/controller'
   import { formatDay } from '../lib/kata/dates'
 
   type StateFilter = 'all' | TokenOut['state']
@@ -24,9 +27,73 @@
     loading: boolean
     error?: string | undefined
     onRefresh: () => void | Promise<void>
+    pending?: boolean
+    sharedToken?: boolean
+    onMutation?:
+      | ((
+          draft: unknown,
+          mutate: (context: MutationContext) => Promise<MutationResult>,
+        ) => Promise<boolean>)
+      | undefined
   }
 
-  let { tokens, loading, error = undefined, onRefresh }: Props = $props()
+  let {
+    tokens,
+    loading,
+    error = undefined,
+    onRefresh,
+    pending = false,
+    sharedToken = false,
+    onMutation = undefined,
+  }: Props = $props()
+  let actor = $state('')
+  let name = $state('')
+  let creating = $state(false)
+  let busy = $state(false)
+  let plaintext = $state('')
+  const lifetime = new AbortController()
+  $effect(() => () => lifetime.abort())
+
+  async function create(): Promise<void> {
+    const draft = { actor: actor.trim(), name: name.trim() }
+    if (!draft.actor || !onMutation || busy || pending) return
+    busy = true
+    let secret = ''
+    try {
+      const saved = await onMutation(draft, async (context) => {
+        const response = await createToken(draft, {
+          headers: context.headers,
+          signal: lifetime.signal,
+        })
+        if (response.status === 200 && !lifetime.signal.aborted) secret = response.data.plaintext
+        return response
+      })
+      if (saved && !lifetime.signal.aborted) {
+        plaintext = secret
+        actor = ''
+        name = ''
+        creating = false
+        await onRefresh()
+      }
+    } finally {
+      busy = false
+    }
+  }
+
+  async function revoke(token: TokenOut): Promise<void> {
+    if (!onMutation || busy || pending || !confirm(`Revoke ${token.name || token.actor}?`)) return
+    busy = true
+    try {
+      if (
+        await onMutation({ id: token.id }, (context) =>
+          revokeToken({ id: token.id }, { headers: context.headers, signal: lifetime.signal }),
+        )
+      )
+        await onRefresh()
+    } finally {
+      busy = false
+    }
+  }
 
   const stateOptions: SelectDropdownOption[] = [
     { value: 'all', label: 'Any state' },
@@ -68,7 +135,7 @@
 {#snippet errorIcon()}<CircleAlertIcon />{/snippet}
 
 <div class="credential-audit">
-  <SettingsSection title="Credentials">
+  <SettingsSection title="Tokens">
     <div class="settings-title-action">
       <Button
         size="sm"
@@ -112,6 +179,57 @@
       </div>
     {/if}
 
+    {#if onMutation}
+      {#if sharedToken}
+        <p class="audit-message">
+          This server uses one shared token, so it can't make per-person tokens yet.
+        </p>
+      {:else if creating}
+        <form
+          class="inline-field"
+          onsubmit={(event) => {
+            event.preventDefault()
+            void create()
+          }}
+        >
+          <input
+            aria-label="Account"
+            placeholder="Account"
+            bind:value={actor}
+            required
+            pattern=".*\S.*"
+            disabled={busy || pending}
+          />
+          <input
+            aria-label="Name"
+            placeholder="Name"
+            bind:value={name}
+            disabled={busy || pending}
+          />
+          <Button type="submit" size="sm" disabled={busy || pending}>Create</Button>
+        </form>
+      {:else}
+        <button
+          type="button"
+          class="add-row"
+          disabled={busy || pending}
+          onclick={() => (creating = true)}
+          ><PlusIcon size={14} aria-hidden="true" />New token</button
+        >
+      {/if}
+    {/if}
+    {#if plaintext}
+      <Notice variant="inline">
+        <div>Copy this token now. Kata won't show it again.</div>
+        <div class="token-secret">
+          <code>{plaintext}</code><CopyButton text={plaintext} ariaLabel="Copy token" /><Button
+            size="sm"
+            onclick={() => (plaintext = '')}>Done</Button
+          >
+        </div>
+      </Notice>
+    {/if}
+
     {#if error}
       <Notice variant="inline" live tone="error" icon={errorIcon} message={error} />
     {:else if loading && tokens.length === 0}
@@ -141,6 +259,15 @@
                 >
               {/if}
               <span class="credential-id">ID {token.id}</span>
+              {#if onMutation && token.state === 'live'}
+                <button
+                  type="button"
+                  class="text-action"
+                  aria-label={`Revoke ${token.name || token.actor}`}
+                  disabled={busy || pending}
+                  onclick={() => void revoke(token)}>Revoke…</button
+                >
+              {/if}
             </div>
             <div class="credential-meta">
               <span
@@ -189,6 +316,17 @@
 
 <style>
   .credential-audit {
+    min-width: 0;
+  }
+
+  .token-secret {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .token-secret code {
+    overflow-wrap: anywhere;
     min-width: 0;
   }
 

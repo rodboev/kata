@@ -9,7 +9,7 @@
   import type { Snippet } from 'svelte'
   import type { SettingsSection as RouteSettingsSection } from '../lib/router'
 
-  export type SettingsSectionID = RouteSettingsSection | 'credentials'
+  export type SettingsSectionID = RouteSettingsSection
 
   interface Props {
     active: SettingsSectionID
@@ -21,6 +21,7 @@
     search: Snippet
     credentials: Snippet
     access: Snippet
+    accessNotice: Snippet
   }
 
   let {
@@ -33,19 +34,19 @@
     search,
     credentials,
     access,
+    accessNotice,
   }: Props = $props()
 
   let accessVisited = $state(false)
   $effect(() => {
-    if (!accessAvailable) accessVisited = false
+    if (!accessAvailable && !credentialsAvailable) accessVisited = false
     else if (active === 'access') accessVisited = true
   })
 
   let tabs = $derived<TabItem[]>([
     { id: 'appearance', label: 'Appearance' },
     { id: 'search', label: 'Search by meaning' },
-    ...(credentialsAvailable ? [{ id: 'credentials', label: 'Credentials' }] : []),
-    ...(accessAvailable ? [{ id: 'access', label: 'Teams and visibility' }] : []),
+    ...(credentialsAvailable || accessAvailable ? [{ id: 'access', label: 'Access' }] : []),
   ])
 
   let settingsView: HTMLDivElement | undefined = $state()
@@ -103,11 +104,13 @@
             </SettingsSection>
           {:else if id === 'search'}
             {@render search()}
-          {:else if id === 'credentials'}
-            {@render credentials()}
           {/if}
-          {#if accessVisited && accessAvailable}
-            <div hidden={id !== 'access'}>{@render access()}</div>
+          {#if id === 'access' || accessVisited}
+            <div hidden={id !== 'access'}>
+              {@render accessNotice()}
+              {#if credentialsAvailable}{@render credentials()}{/if}
+              {#if accessAvailable}{@render access()}{/if}
+            </div>
           {/if}
         </div>
       {/snippet}
@@ -234,6 +237,63 @@
     padding: var(--space-4) 0 0;
   }
 
+  .settings-view :global(.text-action),
+  .settings-view :global(.add-row) {
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: var(--font-size-md);
+    cursor: pointer;
+  }
+
+  .settings-view :global(.text-action) {
+    padding: 2px var(--space-3);
+    border-radius: var(--radius-sm);
+  }
+
+  .settings-view :global(.text-action):hover:not(:disabled) {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
+  }
+
+  .settings-view :global(.text-action):disabled,
+  .settings-view :global(.add-row):disabled {
+    cursor: wait;
+    opacity: var(--opacity-disabled);
+  }
+
+  .settings-view :global(.add-row) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: fit-content;
+    min-height: 32px;
+    padding: 0;
+  }
+
+  .settings-view :global(.add-row):hover:not(:disabled) {
+    color: var(--text-primary);
+  }
+
+  .settings-view :global(.inline-field) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .settings-view :global(.inline-field input) {
+    box-sizing: border-box;
+    width: var(--layout-settings-select-w);
+    max-width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: inherit;
+  }
+
   @media (min-width: 761px) {
     .settings-view :global(.kit-tabs__list) {
       height: var(--layout-header-h);
@@ -242,6 +302,9 @@
   }
 
   @media (max-width: 760px) {
+    .settings-view :global(.inline-field) {
+      flex-wrap: wrap;
+    }
     .settings-heading {
       display: none;
     }
