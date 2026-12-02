@@ -2526,7 +2526,7 @@ describe('App', () => {
     },
   )
 
-  it.each(['admin', 'other-admin'])(
+  it.each(['bootstrap', 'member'])(
     'handles an issued token after login as %s',
     async (nextAccount) => {
       history.replaceState(null, '', '/kata?view=settings&section=access#direct=1')
@@ -2535,7 +2535,8 @@ describe('App', () => {
         JSON.stringify({ session: 'admin-session', csrf: 'admin-csrf' }),
       )
       let expireNextSnapshot = false
-      let account = 'admin'
+      let principal = 'bootstrap'
+      let loginCount = 0
       vi.stubGlobal(
         'fetch',
         vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -2549,23 +2550,37 @@ describe('App', () => {
                 headers: { 'X-Kata-Web-Authentication': 'login' },
               })
             }
-            const body = snapshot()
-            Object.assign(body.capabilities, {
-              token_audit_read: true,
-              access_admin: true,
-              account,
-            })
+            const body = {
+              ...snapshot(),
+              capabilities:
+                principal === 'bootstrap'
+                  ? {
+                      writable: false,
+                      updates: 'poll',
+                      actor_policy: 'request',
+                      auth_kind: 'bootstrap',
+                      token_audit_read: true,
+                      access_admin: true,
+                    }
+                  : {
+                      writable: true,
+                      updates: 'poll',
+                      actor_policy: 'identity',
+                      auth_kind: 'db_token',
+                      account: 'example-member',
+                    },
+            }
             return Response.json(body, { headers: { ETag: '"snapshot"' } })
           }
           if (path === '/api/v1/ui/session/login') {
-            account = nextAccount
+            principal = loginCount++ === 0 ? nextAccount : 'bootstrap'
             return Response.json({
               session: 'renewed',
               csrf: 'renewed',
               return_path: '/kata?view=settings&section=access',
-              writable: false,
+              writable: principal === 'member',
               updates: 'poll',
-              actor_policy: 'identity',
+              actor_policy: principal === 'member' ? 'identity' : 'request',
             })
           }
           if (path === '/api/v1/ui/references')
@@ -2590,9 +2605,23 @@ describe('App', () => {
       await screen.findByRole('form', { name: 'Log in' })
       await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'admin-token' } })
       await fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
-      await screen.findByRole('heading', { name: 'Tokens' })
-      if (nextAccount === 'admin') expect(await screen.findByText('example-secret')).not.toBeNull()
-      else expect(screen.queryByText('example-secret')).toBeNull()
+      if (nextAccount === 'bootstrap') {
+        expect(await screen.findByText('example-secret')).not.toBeNull()
+      } else {
+        await screen.findByRole('heading', { name: 'Appearance' })
+        expect(screen.queryByText('example-secret')).toBeNull()
+        expect(screen.queryByRole('tab', { name: 'Access' })).toBeNull()
+        expireNextSnapshot = true
+        window.dispatchEvent(new Event('pagehide'))
+        window.dispatchEvent(new Event('focus'))
+        await screen.findByRole('form', { name: 'Log in' })
+        principal = 'bootstrap'
+        await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'admin-token' } })
+        await fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
+        await fireEvent.click(await screen.findByRole('tab', { name: 'Access' }))
+        await screen.findByRole('heading', { name: 'Tokens' })
+        expect(screen.queryByText('example-secret')).toBeNull()
+      }
     },
   )
 
