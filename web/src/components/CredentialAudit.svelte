@@ -185,10 +185,12 @@
             void create()
           }}
         >
+          <!-- svelte-ignore a11y_autofocus -->
           <input
             aria-label="Account"
             placeholder="Account"
             bind:value={actor}
+            autofocus
             required
             pattern=".*\S.*"
             disabled={pending}
@@ -223,7 +225,7 @@
     {:else if loading && tokens.length === 0}
       <p class="audit-message" role="status">Loading credentials…</p>
     {:else if tokens.length === 0}
-      <p class="audit-message" role="status">This server has no credentials.</p>
+      <p class="audit-message" role="status">No tokens yet.</p>
     {:else if visibleTokens.length === 0}
       <p class="audit-message" role="status">No matching credentials</p>
     {:else}
@@ -311,6 +313,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    margin-top: var(--space-3);
     min-width: 0;
   }
   .token-secret code {
@@ -356,6 +359,10 @@
     column-gap: var(--space-3);
     row-gap: var(--space-1);
     min-width: 0;
+  }
+
+  .credential-line :global(.text-action) {
+    margin-left: auto;
   }
 
   .credential-name {

@@ -106,7 +106,7 @@
             {@render search()}
           {/if}
           {#if id === 'access' || accessVisited}
-            <div hidden={id !== 'access'}>
+            <div class="access-sections" hidden={id !== 'access'}>
               {@render accessNotice()}
               {#if credentialsAvailable}{@render credentials()}{/if}
               {#if accessAvailable}{@render access()}{/if}
@@ -181,6 +181,11 @@
     box-sizing: border-box;
     margin: 0 auto;
     padding: 0 var(--layout-inset) var(--space-8);
+  }
+
+  .access-sections:not([hidden]) {
+    display: grid;
+    gap: var(--space-7);
   }
 
   .settings-view :global(.settings-title-action) {

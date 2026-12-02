@@ -69,6 +69,7 @@ describe('CredentialAudit', () => {
       props: auditProps({ onMutation, onRefresh, onIssued, onDismissIssued }),
     })
     await fireEvent.click(screen.getByRole('button', { name: 'New token' }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Account'))
     await fireEvent.input(screen.getByLabelText('Account'), { target: { value: 'example-bot' } })
     await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Build' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Create' }))
@@ -204,7 +205,7 @@ describe('CredentialAudit', () => {
     expect(screen.getByRole('status').textContent).toContain('Loading credentials')
 
     await view.rerender({ loading: false, tokens: [] })
-    expect(screen.getByRole('status').textContent).toContain('This server has no credentials.')
+    expect(screen.getByRole('status').textContent).toContain('No tokens yet.')
 
     await view.rerender({ error: "Couldn't load credentials." })
     const alert = screen.getByRole('alert')
