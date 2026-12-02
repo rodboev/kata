@@ -284,7 +284,7 @@
   .settings-view :global(.inline-field) {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-4);
   }
 
   .settings-view :global(.inline-field input) {

@@ -181,7 +181,7 @@
         </p>
       {:else if creating}
         <form
-          class="inline-field"
+          class="inline-field token-form"
           onsubmit={(event) => {
             event.preventDefault()
             void create()
@@ -309,6 +309,10 @@
 <style>
   .credential-audit {
     min-width: 0;
+  }
+
+  .token-form {
+    margin-top: var(--space-2);
   }
 
   .token-secret {
