@@ -70,11 +70,23 @@ describe('CredentialAudit', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     expect(await screen.findByText('example-secret')).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Copy token' })).not.toBeNull()
+    await waitFor(() => expect(onRefresh).toHaveBeenCalledOnce())
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Revoke Build worker' }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    )
+    expect((screen.getByRole('button', { name: 'New token' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
     expect(drafts[0]).toEqual({ actor: 'example-bot', name: 'Build' })
     await view.rerender({ error: "Couldn't load credentials." })
     expect(screen.getByText('example-secret')).not.toBeNull()
     await fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.queryByText('example-secret')).toBeNull()
+    expect((screen.getByRole('button', { name: 'New token' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    )
     await view.rerender({ error: undefined })
     await fireEvent.click(screen.getByRole('button', { name: 'Revoke Build worker' }))
     expect(confirm).toHaveBeenCalledWith('Revoke Build worker?')

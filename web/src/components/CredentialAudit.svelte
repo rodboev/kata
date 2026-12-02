@@ -56,7 +56,7 @@
 
   async function create(): Promise<void> {
     const draft = { actor: actor.trim(), name: name.trim() }
-    if (!draft.actor || !onMutation || busy || pending) return
+    if (!draft.actor || !onMutation || busy || pending || plaintext) return
     busy = true
     let secret = ''
     try {
@@ -212,7 +212,7 @@
         <button
           type="button"
           class="add-row"
-          disabled={busy || pending}
+          disabled={busy || pending || !!plaintext}
           onclick={() => (creating = true)}
           ><PlusIcon size={14} aria-hidden="true" />New token</button
         >
