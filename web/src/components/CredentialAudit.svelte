@@ -29,6 +29,9 @@
     onRefresh: () => void | Promise<void>
     pending?: boolean
     sharedToken?: boolean
+    issuedToken?: string | undefined
+    onIssued?: ((token: string) => void) | undefined
+    onDismissIssued?: (() => void) | undefined
     onMutation?:
       | ((
           draft: unknown,
@@ -44,55 +47,42 @@
     onRefresh,
     pending = false,
     sharedToken = false,
+    issuedToken = undefined,
+    onIssued = undefined,
+    onDismissIssued = undefined,
     onMutation = undefined,
   }: Props = $props()
   let actor = $state('')
   let name = $state('')
   let creating = $state(false)
-  let busy = $state(false)
-  let plaintext = $state('')
-  const lifetime = new AbortController()
-  $effect(() => () => lifetime.abort())
 
   async function create(): Promise<void> {
     const draft = { actor: actor.trim(), name: name.trim() }
-    if (!draft.actor || !onMutation || busy || pending || plaintext) return
-    busy = true
-    let secret = ''
-    try {
-      const saved = await onMutation(draft, async (context) => {
-        const response = await createToken(draft, {
-          headers: context.headers,
-          signal: lifetime.signal,
-        })
-        if (response.status === 200 && !lifetime.signal.aborted) secret = response.data.plaintext
-        return response
+    if (!draft.actor || !onMutation || pending || issuedToken) return
+    const reportIssued = onIssued
+    const saved = await onMutation(draft, async (context) => {
+      const response = await createToken(draft, {
+        headers: context.headers,
       })
-      if (saved && !lifetime.signal.aborted) {
-        plaintext = secret
-        actor = ''
-        name = ''
-        creating = false
-        await onRefresh()
-      }
-    } finally {
-      busy = false
+      if (response.status === 200) reportIssued?.(response.data.plaintext)
+      return response
+    })
+    if (saved) {
+      actor = ''
+      name = ''
+      creating = false
+      await onRefresh()
     }
   }
 
   async function revoke(token: TokenOut): Promise<void> {
-    if (!onMutation || busy || pending || !confirm(`Revoke ${token.name || token.actor}?`)) return
-    busy = true
-    try {
-      if (
-        await onMutation({ id: token.id }, (context) =>
-          revokeToken({ id: token.id }, { headers: context.headers, signal: lifetime.signal }),
-        )
+    if (!onMutation || pending || !confirm(`Revoke ${token.name || token.actor}?`)) return
+    if (
+      await onMutation({ id: token.id }, (context) =>
+        revokeToken({ id: token.id }, { headers: context.headers }),
       )
-        await onRefresh()
-    } finally {
-      busy = false
-    }
+    )
+      await onRefresh()
   }
 
   const stateOptions: SelectDropdownOption[] = [
@@ -182,7 +172,10 @@
     {#if onMutation}
       {#if sharedToken}
         <p class="audit-message">
-          This server uses one shared token, so it can't make per-person tokens yet.
+          This server uses one shared token. To create per-person tokens, set <code
+            >require_token_identity = true</code
+          >
+          in <code>[auth]</code> and restart the daemon.
         </p>
       {:else if creating}
         <form
@@ -198,33 +191,28 @@
             bind:value={actor}
             required
             pattern=".*\S.*"
-            disabled={busy || pending}
+            disabled={pending}
           />
-          <input
-            aria-label="Name"
-            placeholder="Name"
-            bind:value={name}
-            disabled={busy || pending}
-          />
-          <Button type="submit" size="sm" disabled={busy || pending}>Create</Button>
+          <input aria-label="Name" placeholder="Name" bind:value={name} disabled={pending} />
+          <Button type="submit" size="sm" disabled={pending}>Create</Button>
         </form>
       {:else}
         <button
           type="button"
           class="add-row"
-          disabled={busy || pending || !!plaintext}
+          disabled={pending || !!issuedToken}
           onclick={() => (creating = true)}
           ><PlusIcon size={14} aria-hidden="true" />New token</button
         >
       {/if}
     {/if}
-    {#if plaintext}
+    {#if issuedToken}
       <Notice variant="inline">
         <div>Copy this token now. Kata won't show it again.</div>
         <div class="token-secret">
-          <code>{plaintext}</code><CopyButton text={plaintext} ariaLabel="Copy token" /><Button
+          <code>{issuedToken}</code><CopyButton text={issuedToken} ariaLabel="Copy token" /><Button
             size="sm"
-            onclick={() => (plaintext = '')}>Done</Button
+            onclick={onDismissIssued}>Done</Button
           >
         </div>
       </Notice>
@@ -264,7 +252,7 @@
                   type="button"
                   class="text-action"
                   aria-label={`Revoke ${token.name || token.actor}`}
-                  disabled={busy || pending}
+                  disabled={pending}
                   onclick={() => void revoke(token)}>Revoke…</button
                 >
               {/if}

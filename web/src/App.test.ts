@@ -2526,6 +2526,76 @@ describe('App', () => {
     },
   )
 
+  it.each(['admin', 'other-admin'])(
+    'handles an issued token after login as %s',
+    async (nextAccount) => {
+      history.replaceState(null, '', '/kata?view=settings&section=access#direct=1')
+      sessionStorage.setItem(
+        'kata.web.session.v1',
+        JSON.stringify({ session: 'admin-session', csrf: 'admin-csrf' }),
+      )
+      let expireNextSnapshot = false
+      let account = 'admin'
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const request = requestOf(input, init)
+          const path = new URL(request.url).pathname
+          if (path === '/api/v1/ui/snapshot') {
+            if (expireNextSnapshot) {
+              expireNextSnapshot = false
+              return new Response('', {
+                status: 401,
+                headers: { 'X-Kata-Web-Authentication': 'login' },
+              })
+            }
+            const body = snapshot()
+            Object.assign(body.capabilities, {
+              token_audit_read: true,
+              access_admin: true,
+              account,
+            })
+            return Response.json(body, { headers: { ETag: '"snapshot"' } })
+          }
+          if (path === '/api/v1/ui/session/login') {
+            account = nextAccount
+            return Response.json({
+              session: 'renewed',
+              csrf: 'renewed',
+              return_path: '/kata?view=settings&section=access',
+              writable: false,
+              updates: 'poll',
+              actor_policy: 'identity',
+            })
+          }
+          if (path === '/api/v1/ui/references')
+            return Response.json({ issues: [], labels: [], owners: [], projects: [] })
+          if (path === '/api/v1/teams') return Response.json({ teams: [] })
+          if (path.endsWith('/access'))
+            return Response.json({ policy: { visibility: 'all', team_uids: [], revision: 1 } })
+          if (path === '/api/v1/tokens') {
+            if (request.method === 'POST') {
+              expireNextSnapshot = true
+              return Response.json({ plaintext: 'example-secret' })
+            }
+            return Response.json({ observed_at: '2026-08-01T12:00:00Z', tokens: [] })
+          }
+          throw new Error(`Unexpected request: ${request.method} ${path}`)
+        }),
+      )
+      render(App)
+      await fireEvent.click(await screen.findByRole('button', { name: 'New token' }))
+      await fireEvent.input(screen.getByLabelText('Account'), { target: { value: 'example-bot' } })
+      await fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+      await screen.findByRole('form', { name: 'Log in' })
+      await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'admin-token' } })
+      await fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
+      await screen.findByRole('heading', { name: 'Tokens' })
+      if (nextAccount === 'admin') expect(await screen.findByText('example-secret')).not.toBeNull()
+      else expect(screen.queryByText('example-secret')).toBeNull()
+    },
+  )
+
   it('routes a credential-list 401 through the existing authentication-loss transition', async () => {
     history.replaceState(null, '', '/kata?view=credentials#direct=1')
     sessionStorage.setItem(

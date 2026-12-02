@@ -93,6 +93,11 @@
     credentialTokens?: readonly TokenOut[] | undefined
     credentialLoading?: boolean | undefined
     credentialError?: string | undefined
+    issuedToken?: string | undefined
+    onIssued?:
+      | ((token: string, daemonID: string | undefined, account: string | undefined) => void)
+      | undefined
+    onDismissIssued?: (() => void) | undefined
     searchSettingsPostFetch?: typeof fetch | undefined
     canAdministerDaemon?: boolean | undefined
     onPreferencesChange?: ((preferences: Preferences) => void) | undefined
@@ -170,6 +175,9 @@
     credentialTokens = [],
     credentialLoading = false,
     credentialError = undefined,
+    issuedToken = undefined,
+    onIssued = undefined,
+    onDismissIssued = undefined,
     searchSettingsPostFetch = fetch,
     canAdministerDaemon = false,
     onPreferencesChange = () => {},
@@ -918,6 +926,12 @@
                 onRefresh={onRefreshCredentials}
                 pending={mutationPending}
                 sharedToken={snapshot.capabilities.auth_kind === 'static_token'}
+                {issuedToken}
+                onIssued={(
+                  (daemonID, account) => (token: string) =>
+                    onIssued?.(token, daemonID, account)
+                )(activeDaemonID, snapshot.capabilities.account)}
+                {onDismissIssued}
                 onMutation={accessAdministrationAvailable ? onAccessMutation : undefined}
               />
             {/key}

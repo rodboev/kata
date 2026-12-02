@@ -159,6 +159,22 @@
   })
   let references = $state<UIReferencesResponseBody | undefined>()
   let mutationPending = $state(false)
+  let issued = $state<
+    { daemonID: string | undefined; account: string | undefined; plaintext: string } | undefined
+  >()
+  $effect(() => {
+    if (
+      issued &&
+      (issued.daemonID !== activeDaemonID ||
+        (mode === 'ready' &&
+          authority?.snapshot &&
+          !authority.loading &&
+          !authority.stale &&
+          !authority.authenticationRequired &&
+          issued.account !== authority.snapshot.capabilities.account))
+    )
+      issued = undefined
+  })
   let mutationState = $state<MutationState>({ kind: 'idle' })
   let draftFenceGeneration = $state(0)
   let pendingCreate:
@@ -1544,6 +1560,15 @@
         {credentialTokens}
         {credentialLoading}
         {credentialError}
+        issuedToken={!authority.loading &&
+        !authority.stale &&
+        !authority.authenticationRequired &&
+        issued?.daemonID === activeDaemonID &&
+        issued?.account === authority.snapshot.capabilities.account
+          ? issued?.plaintext
+          : undefined}
+        onIssued={(plaintext, daemonID, account) => (issued = { daemonID, account, plaintext })}
+        onDismissIssued={() => (issued = undefined)}
         onAccessMutation={(draft, mutate) => runMutation({ draft }, mutate, accessMutations)}
         onRefreshCredentials={refreshCredentials}
         canAdministerDaemon={canAdministerDaemon()}

@@ -63,11 +63,17 @@ describe('CredentialAudit', () => {
     }
     const onRefresh = vi.fn()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const view = render(CredentialAudit, { props: auditProps({ onMutation, onRefresh }) })
+    const onIssued = vi.fn()
+    const onDismissIssued = vi.fn()
+    const view = render(CredentialAudit, {
+      props: auditProps({ onMutation, onRefresh, onIssued, onDismissIssued }),
+    })
     await fireEvent.click(screen.getByRole('button', { name: 'New token' }))
     await fireEvent.input(screen.getByLabelText('Account'), { target: { value: 'example-bot' } })
     await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Build' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(onIssued).toHaveBeenCalledWith('example-secret'))
+    await view.rerender({ issuedToken: 'example-secret' })
     expect(await screen.findByText('example-secret')).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Copy token' })).not.toBeNull()
     await waitFor(() => expect(onRefresh).toHaveBeenCalledOnce())
@@ -83,6 +89,8 @@ describe('CredentialAudit', () => {
     await view.rerender({ error: "Couldn't load credentials." })
     expect(screen.getByText('example-secret')).not.toBeNull()
     await fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(onDismissIssued).toHaveBeenCalledOnce()
+    await view.rerender({ issuedToken: undefined })
     expect(screen.queryByText('example-secret')).toBeNull()
     expect((screen.getByRole('button', { name: 'New token' }) as HTMLButtonElement).disabled).toBe(
       false,
