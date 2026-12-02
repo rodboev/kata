@@ -1,5 +1,6 @@
 <script lang="ts">
   import CircleAlertIcon from '@lucide/svelte/icons/circle-alert'
+  import InfoIcon from '@lucide/svelte/icons/info'
   import PlusIcon from '@lucide/svelte/icons/plus'
   import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw'
   import {
@@ -123,6 +124,7 @@
 </script>
 
 {#snippet errorIcon()}<CircleAlertIcon />{/snippet}
+{#snippet infoIcon()}<InfoIcon />{/snippet}
 
 <div class="credential-audit">
   <SettingsSection title="Tokens">
@@ -209,7 +211,7 @@
       {/if}
     {/if}
     {#if issuedToken}
-      <Notice variant="inline">
+      <Notice variant="inline" icon={infoIcon}>
         <div>Copy this token now. Kata won't show it again.</div>
         <div class="token-secret">
           <code>{issuedToken}</code><CopyButton text={issuedToken} ariaLabel="Copy token" /><Button
@@ -314,6 +316,7 @@
     align-items: center;
     gap: var(--space-2);
     margin-top: var(--space-3);
+    padding-bottom: var(--space-2);
     min-width: 0;
   }
   .token-secret code {
